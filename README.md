@@ -1,77 +1,52 @@
 # Purdue Triathlon Member Portal
 
-Web application for managing Purdue Triathlon Club administration: member profiles & post-graduation alumni info, officer role-based dashboards, annual dues verification, reimbursement requests, and Nationals volunteer tracking.
+Web application for managing Purdue Triathlon Club administration: member profiles & post-graduation alumni info, officer role-based dashboards, annual dues verification & status tracking, reimbursement requests, Nationals volunteer tracking, and CSV roster exports.
 
-## Architecture
+## Features (v1)
 
-- **`supabase/`** — Local Supabase CLI (Docker) config, versioned PostgreSQL schema migrations, private Storage buckets (`dues-proofs`, `reimbursements`), and initial academic year seed data.
-- **`backend/`** — Python Flask REST API (`/api/v1/*`) verifying Supabase JWTs (JWKS + HS256 fallback), enforcing officer RBAC, validating uploads (PNG/JPG/WebP/PDF, max 10 MB), and issuing short-lived signed URLs for private financial proofs.
-- **`frontend/`** — React + TypeScript + Vite + Tailwind CSS SPA styled in white, black, and Purdue gold.
+- **Member Portal**:
+  - Email/password signup with verification and password recovery via Supabase Auth
+  - **Dashboard** (`/`): Academic year banner, dues due date, annual dues status, Nationals volunteer progress, recent reimbursements, and upcoming volunteer events
+  - **Dues Status** (`/dues`): Tier overview (`General $15`, `Competitive $30`, `Elite $150`), payment proof upload/resubmission (PNG/JPG/WebP/PDF), signed-URL proof preview, and past dues history (alumni automatically marked exempt)
+  - **Reimbursements** (`/reimbursements`): Private per-member reimbursement submission with CC statement & receipt uploads, status tracking, and withdrawal while pending treasury approval
+  - **Volunteer Board** (`/volunteer`): Browse club volunteer events, one-click RSVP/cancel, and track annual Nationals requirement (≥ 1 confirmed event)
+  - **Profile & History** (`/profile`): Edit profile & alumni settings (including hiding alumni email), view verified & self-reported membership history + officer history, and soft-delete/deactivate account
+- **Role-Gated Officer Dashboards** (President & VP: `RW` all · Webmaster: `R` all · Treasurer: `RW` Treasury · Volunteer & Fundraising: `RW` Volunteer):
+  - **Treasury Dashboard** (`/admin/treasury`): Compact click-to-expand **To Do** & **Archive** queues for Reimbursements and Dues Verification, plus a full-roster **Dues Status** overview (excluding unpaid alumni) and CSV exports on every tab
+  - **Volunteer Admin** (`/admin/volunteer`): Create/delete opportunities, confirm attendance or assign walk-ins in-place, and view/export **Nationals Eligibility**
+  - **Members & Roles** (`/admin/members`): Compact expandable member list with audit toggle for deactivated accounts, officer role assignment across all 14 roles, academic year & dues due-date management, and CSV export
 
-## Local Development Quick Start
+## Documentation
 
-### 1. Start Local Supabase (Docker required)
+- [AGENTS.md](AGENTS.md) — Contributor & AI agent guide, conventions, and gotchas
+- [docs/architecture.md](docs/architecture.md) — System architecture, database schema, storage, and RBAC matrix
+- [docs/api.md](docs/api.md) — Full `/api/v1` REST endpoint reference
+- [docs/deployment.md](docs/deployment.md) — Local setup, seeding, and Vercel/Render/Supabase deployment guide
+- [docs/original-desc.md](docs/original-desc.md) — Original project outline
+
+## Quick Start
 
 ```bash
-supabase start
-supabase status
-```
-
-Note the `Project URL`, `Publishable key` (`sb_publishable_...`), and `Secret key` (`sb_secret_...`) from `supabase status` or your hosted Supabase **Project Settings → API Keys**.
-Local signup verification and password reset emails are captured by **Mailpit** at `http://127.0.0.1:54324`.
-
-### 2. Configure & Run Flask Backend
-
-```bash
+# 1. Backend
 cd backend
-cp .env.example .env
-# Paste keys from `supabase status` into backend/.env
-
+cp .env.example .env   # Add SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-
-# Bootstrap President account (or use --demo for all key test roles)
-.venv/bin/python -m scripts.bootstrap --demo
-
-# Start Flask API on http://127.0.0.1:5001
+.venv/bin/python -m scripts.bootstrap --demo   # or scripts.seed_test_data for full sample data
 .venv/bin/python wsgi.py
-```
 
-Demo credentials seeded by `--demo` (all use password `Password123!`):
-- `president@purdue.edu` (President — RW everything)
-- `treasurer@purdue.edu` (Treasurer — RW Treasury)
-- `volunteer@purdue.edu` (Volunteer & Fundraising — RW Volunteer)
-- `webmaster@purdue.edu` (Webmaster — Read-only everything)
-- `member@purdue.edu` (General Member)
-
-### 3. Configure & Run React Frontend
-
-```bash
+# 2. Frontend
 cd frontend
-cp .env.example .env
-# Paste VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY into frontend/.env
-
+cp .env.example .env   # Add VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_API_BASE_URL
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Demo accounts (password: `Password123!`): `president@purdue.edu`, `treasurer@purdue.edu`, `volunteer@purdue.edu`, `webmaster@purdue.edu`, `member@purdue.edu`.
 
-## Running Tests & Builds
+## Tests & Builds
 
 ```bash
-# Backend pytest suite
 cd backend && .venv/bin/pytest -v
-
-# Frontend TypeScript check + production build
 cd frontend && npm run build
 ```
-
-## Migrating to Hosted Supabase
-
-```bash
-supabase link --project-ref <your-project-ref>
-supabase db push
-```
-
-Update `backend/.env` and `frontend/.env` with your hosted Supabase URL and keys, and configure Auth redirect URLs (`https://<your-domain>/login`, `https://<your-domain>/reset-password`) in the Supabase dashboard.
